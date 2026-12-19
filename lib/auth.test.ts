@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authenticateToken } from "./auth";
+import { authenticateToken, authenticateTokenWithHints } from "./auth";
 import { MemoryTokenStore } from "./tokenStore";
 import { mintToken } from "./token";
 
@@ -70,6 +70,34 @@ describe("token authentication", () => {
 
     expect(result.connection.password).toBe("stored-password");
     expect(result.connection.database).toBe("app");
+  });
+
+  it("returns the locale hint alongside the session", async () => {
+    const token = mintToken({
+      ...basePayload,
+      locale: "es-MX",
+      target: {
+        kind: "inline",
+        engine: "mysql",
+        host: "mysql.example.test",
+        port: 3306,
+        user: "analyst",
+        password: "inline-password",
+      },
+    }, secret);
+
+    const result = await authenticateTokenWithHints(token, {
+      tokenSecret: secret,
+      tokenStore: new MemoryTokenStore(() => now),
+      credentialStore: { get: async () => null },
+      assertHostAllowed: async () => {},
+      now: () => now,
+      sessionTtlSeconds: 600,
+      maxTokenLifetimeSeconds: 600,
+    });
+
+    expect(result.localeHint).toBe("es-MX");
+    expect(result.session.tokenId).toBe(basePayload.jti);
   });
 
   it("rejects replays", async () => {

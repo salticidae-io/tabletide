@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useI18n } from "./I18nProvider";
 
 type Theme = "light" | "dark";
 const THEME_CHANGE_EVENT = "tabletide-theme-change";
@@ -19,6 +20,7 @@ function getServerThemeSnapshot(): Theme {
 }
 
 export default function ThemeToggle() {
+  const { dict } = useI18n();
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
 
   function toggleTheme(): void {
@@ -34,14 +36,14 @@ export default function ThemeToggle() {
 
   return (
     <button
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+      aria-label={theme === "dark" ? dict.theme.switchToLight : dict.theme.switchToDark}
       aria-pressed={theme === "light"}
       className="min-h-11 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 transition hover:border-slate-500 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-300"
       onClick={toggleTheme}
       type="button"
     >
-      <span className="sm:hidden">Theme</span>
-      <span className="hidden sm:inline">{theme === "dark" ? "Light theme" : "Dark theme"}</span>
+      <span className="sm:hidden">{dict.theme.label}</span>
+      <span className="hidden sm:inline">{theme === "dark" ? dict.theme.light : dict.theme.dark}</span>
     </button>
   );
 }

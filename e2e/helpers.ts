@@ -34,7 +34,7 @@ export async function signIn(page: Page, readOnly = true): Promise<string> {
   }, E2E_TOKEN_SECRET);
 
   await page.goto(`/auth?token=${encodeURIComponent(token)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Explore your data" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Explore your data|Explora tus datos/ })).toBeVisible();
   return token;
 }
 

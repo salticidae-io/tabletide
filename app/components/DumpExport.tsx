@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useI18n } from "./I18nProvider";
 
 type DumpContents = "both" | "schema" | "data";
 
@@ -10,25 +11,26 @@ type DumpExportProps = {
 };
 
 export default function DumpExport({ database, table }: DumpExportProps) {
+  const { dict } = useI18n();
   const selectId = useId();
   const [contents, setContents] = useState<DumpContents>("both");
   const params = new URLSearchParams({ database, contents });
   if (table !== undefined) params.set("table", table);
-  const exportType = table === undefined ? "database" : "table";
+  const downloadLabel = table === undefined ? dict.dump.downloadDatabase : dict.dump.downloadTable;
 
   return (
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-sm text-slate-300" htmlFor={selectId}>
-        Dump contents
+        {dict.dump.contents}
         <select
           className="mt-1 block min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-3 text-base text-slate-100 sm:text-sm"
           id={selectId}
           onChange={(event) => setContents(event.target.value as DumpContents)}
           value={contents}
         >
-          <option value="both">Structure and data</option>
-          <option value="schema">Structure only</option>
-          <option value="data">Data only</option>
+          <option value="both">{dict.dump.structureData}</option>
+          <option value="schema">{dict.dump.structureOnly}</option>
+          <option value="data">{dict.dump.dataOnly}</option>
         </select>
       </label>
       <a
@@ -36,7 +38,7 @@ export default function DumpExport({ database, table }: DumpExportProps) {
         download
         href={`/api/export?${params.toString()}`}
       >
-        Download {exportType} SQL dump
+        {downloadLabel}
       </a>
     </div>
   );

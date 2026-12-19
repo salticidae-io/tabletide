@@ -16,6 +16,26 @@ test("authentication-required screen has no WCAG violations", async ({ page }) =
   await expectNoA11yViolations(page);
 });
 
+test("Spanish locale cookie sets the document language and translated workspace", async ({ page }) => {
+  await page.context().addCookies([{ name: "tabletide-locale", value: "es", url: "http://localhost:3100" }]);
+  await mockApi(page);
+  await signIn(page);
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { level: 1, name: "Explora tus datos" })).toBeVisible();
+  await expectNoA11yViolations(page);
+});
+
+test("language switcher stores the preference and reloads the localized workspace", async ({ page }) => {
+  await mockApi(page);
+  await signIn(page);
+  await page.getByRole("combobox", { name: "Language" }).selectOption("es");
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { level: 1, name: "Explora tus datos" })).toBeVisible();
+  expect(await page.context().cookies()).toContainEqual(expect.objectContaining({ name: "tabletide-locale", value: "es" }));
+});
+
 test("workspace has accessible landmarks and no WCAG violations", async ({ page }) => {
   await mockApi(page);
   await signIn(page);
@@ -41,7 +61,7 @@ test("table selection and query results remain accessible", async ({ page }) => 
   await expectNoA11yViolations(page);
   await page.getByRole("tab", { name: "Browse" }).click();
   await page.getByRole("button", { name: "Run query" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "1 rows returned" })).toHaveText("1 rows returned");
+  await expect(page.getByRole("status").filter({ hasText: "1 row returned" })).toHaveText("1 row returned");
   await expect(page.getByRole("region", { name: "Scrollable result for statement 1" }).getByRole("table")).toBeVisible();
   await expectNoA11yViolations(page);
 });
@@ -70,7 +90,7 @@ test("writable row editing, import, and DDL panels remain accessible", async ({ 
     buffer: Buffer.from("id,note\n2,imported"),
   });
   await page.getByRole("button", { name: "Import selected file" }).click();
-  await expect(page.getByText("1 rows imported.")).toBeVisible();
+  await expect(page.getByText("1 row imported.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Design" }).click();
   await page.getByLabel("Column name").fill("description");
@@ -109,7 +129,7 @@ test("Ctrl/Cmd+Enter runs a query and announces its row count", async ({ page },
   const editor = page.getByLabel("SQL statement");
   await editor.fill("SELECT 1");
   await editor.press(`${await platformModifier(page)}+Enter`);
-  await expect(page.getByRole("status").filter({ hasText: "1 rows returned" })).toHaveText("1 rows returned");
+  await expect(page.getByRole("status").filter({ hasText: "1 row returned" })).toHaveText("1 row returned");
   await expect(page.getByRole("cell", { name: "A representative result row" })).toBeVisible();
 });
 
@@ -169,7 +189,7 @@ test("mobile explorer controls are accessible and the page has no horizontal ove
   await tableButton.click();
   await page.getByLabel("SQL statement").fill("SELECT 1");
   await page.getByRole("button", { name: "Run query" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "1 rows returned" })).toHaveText("1 rows returned");
+  await expect(page.getByRole("status").filter({ hasText: "1 row returned" })).toHaveText("1 row returned");
   const hasNoHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
   );

@@ -1,4 +1,6 @@
 import type { CellValue } from "@/lib/db/types";
+import { formatNumber, interpolate } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 
 type SortState = { readonly column: string; readonly direction: "asc" | "desc" } | null;
 
@@ -20,6 +22,7 @@ export function displayValue(value: unknown): string {
 }
 
 export default function ResultTable({ columns, rows, label, sort = null, onSort, onEditRow, onDeleteRow }: ResultTableProps) {
+  const { locale, dict } = useI18n();
   return (
     <div className="max-h-[55dvh] overflow-auto" role="region" aria-label={label} tabIndex={0}>
       <table className="min-w-full border-collapse text-left text-sm">
@@ -42,7 +45,7 @@ export default function ResultTable({ columns, rows, label, sort = null, onSort,
                 </th>
               );
             })}
-            {onEditRow !== undefined && onDeleteRow !== undefined ? <th className="whitespace-nowrap border-b border-slate-800 px-4 py-3 font-medium" scope="col">Row actions</th> : null}
+            {onEditRow !== undefined && onDeleteRow !== undefined ? <th className="whitespace-nowrap border-b border-slate-800 px-4 py-3 font-medium" scope="col">{dict.browser.rowActions}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -57,10 +60,10 @@ export default function ResultTable({ columns, rows, label, sort = null, onSort,
                 <td className="whitespace-nowrap px-4 py-2">
                   <div className="flex gap-2">
                     <button className="min-h-11 rounded px-2 text-xs text-cyan-300 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={() => onEditRow(rowIndex)} type="button">
-                      Edit row {rowIndex + 1}
+                      {interpolate(dict.browser.editRow, { number: formatNumber(locale, rowIndex + 1) })}
                     </button>
                     <button className="min-h-11 rounded px-2 text-xs text-rose-300 focus-visible:outline-2 focus-visible:outline-rose-300" onClick={() => onDeleteRow(rowIndex)} type="button">
-                      Delete row {rowIndex + 1}
+                      {interpolate(dict.browser.deleteRowNumber, { number: formatNumber(locale, rowIndex + 1) })}
                     </button>
                   </div>
                 </td>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { CellValue, DatabaseEngine } from "@/lib/db/types";
 import { toCsv, toJson, toSqlInsert } from "@/lib/export";
+import { useI18n } from "./I18nProvider";
 
 type ExportResult = {
   readonly columns: readonly string[];
@@ -17,6 +18,7 @@ type ExportControlsProps = {
 };
 
 export default function ExportControls({ result, defaultTableName, filePrefix, engine }: ExportControlsProps) {
+  const { dict } = useI18n();
   const [tableName, setTableName] = useState(defaultTableName);
 
   function download(format: "csv" | "json" | "sql"): void {
@@ -34,7 +36,7 @@ export default function ExportControls({ result, defaultTableName, filePrefix, e
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="text-xs text-slate-400">
-        SQL INSERT target table
+        {dict.export.insertTarget}
         <input
           className="mt-1 block min-h-10 w-48 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base text-slate-200 sm:text-sm"
           maxLength={128}
@@ -42,9 +44,9 @@ export default function ExportControls({ result, defaultTableName, filePrefix, e
           value={tableName}
         />
       </label>
-      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={() => download("csv")} type="button">Download CSV</button>
-      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={() => download("json")} type="button">Download JSON</button>
-      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" disabled={tableName.trim() === ""} onClick={() => download("sql")} type="button">Download SQL INSERT</button>
+      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={() => download("csv")} type="button">{dict.export.csv}</button>
+      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={() => download("json")} type="button">{dict.export.json}</button>
+      <button className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-cyan-300" disabled={tableName.trim() === ""} onClick={() => download("sql")} type="button">{dict.export.sqlInsert}</button>
     </div>
   );
 }

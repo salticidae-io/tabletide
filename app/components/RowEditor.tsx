@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { CellValue, ColumnDescription, RowValues } from "@/lib/db/types";
 import { displayValue } from "./ResultTable";
+import { useI18n } from "./I18nProvider";
 
 type RowEditorProps = {
   readonly mode: "insert" | "update";
@@ -20,6 +21,7 @@ function valueAsText(value: CellValue | undefined): string | null {
 }
 
 export default function RowEditor({ mode, columns, nullableColumns, primaryKey, row, onCancel, onSave }: RowEditorProps) {
+  const { dict } = useI18n();
   const [values, setValues] = useState<readonly (string | null)[]>(() => columns.map((_, index) => {
     const value = row?.[index];
     return value === null ? null : valueAsText(value) ?? "";
@@ -38,8 +40,8 @@ export default function RowEditor({ mode, columns, nullableColumns, primaryKey, 
   return (
     <form className="space-y-4 rounded-xl border border-cyan-900/70 bg-slate-950/60 p-4" onSubmit={submit}>
       <div>
-        <h4 className="text-sm font-semibold">{mode === "insert" ? "Insert row" : "Edit row"}</h4>
-        <p className="mt-1 text-xs text-slate-400">Primary-key fields are used to identify the row and cannot be changed here.</p>
+        <h4 className="text-sm font-semibold">{mode === "insert" ? dict.rowEditor.insertRow : dict.rowEditor.editRow}</h4>
+        <p className="mt-1 text-xs text-slate-400">{dict.rowEditor.primaryKeyHelp}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {columns.map(({ name, type }, index) => {
@@ -67,7 +69,7 @@ export default function RowEditor({ mode, columns, nullableColumns, primaryKey, 
                     onChange={(event) => setValues((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.checked ? null : "" : item))}
                     type="checkbox"
                   />
-                  Set NULL
+                  {dict.rowEditor.setNull}
                 </label>
               ) : null}
             </div>
@@ -76,10 +78,10 @@ export default function RowEditor({ mode, columns, nullableColumns, primaryKey, 
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="min-h-11 rounded-lg bg-cyan-400 px-4 text-sm font-semibold text-slate-950 focus-visible:outline-2 focus-visible:outline-cyan-300" type="submit">
-          Save row
+          {dict.rowEditor.saveRow}
         </button>
         <button className="min-h-11 rounded-lg border border-slate-700 px-4 text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-cyan-300" onClick={onCancel} type="button">
-          Cancel
+          {dict.rowEditor.cancel}
         </button>
       </div>
     </form>

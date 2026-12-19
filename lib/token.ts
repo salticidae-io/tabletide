@@ -2,6 +2,7 @@ import { z } from "zod";
 import { decrypt, encrypt } from "./crypto";
 import { AppError } from "./errors";
 import { databaseEngineSchema } from "./db/types";
+import { LANGUAGE_TAG_PATTERN } from "./i18n/config";
 
 const inlineTargetSchema = z.object({
   kind: z.literal("inline"),
@@ -24,6 +25,7 @@ export const tokenPayloadSchema = z.object({
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   readOnly: z.boolean().optional(),
+  locale: z.string().max(35).regex(LANGUAGE_TAG_PATTERN).optional(),
   target: z.discriminatedUnion("kind", [referenceTargetSchema, inlineTargetSchema]),
 }).strict().refine((value) => value.exp > value.iat, "Token expiry must be after issue time");
 

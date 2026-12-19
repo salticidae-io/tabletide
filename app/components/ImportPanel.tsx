@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { z } from "zod";
+import { formatNumber, interpolate, plural } from "@/lib/i18n/format";
+import { translateApiError, useI18n } from "./I18nProvider";
 
 const responseSchema = z.object({
   data: z.union([
@@ -9,7 +11,7 @@ const responseSchema = z.object({
     z.object({ statements: z.array(z.object({ sql: z.string(), ok: z.boolean() })) }),
   ]),
 });
-const errorSchema = z.object({ error: z.object({ message: z.string() }) });
+const errorSchema = z.object({ error: z.object({ code: z.string().optional(), message: z.string() }) });
 
 type ImportPanelProps = {
   readonly database: string;
@@ -17,20 +19,21 @@ type ImportPanelProps = {
   readonly onChanged: () => void;
 };
 
-function readFileText(file: File): Promise<string> {
+function readFileText(file: File, errors: { readonly fileRead: string; readonly notText: string }): Promise<string> {
   if (typeof file.text === "function") return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(reader.error ?? new Error("Unable to read the selected file."));
+    reader.onerror = () => reject(new Error(errors.fileRead, { cause: reader.error }));
     reader.onload = () => {
       if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("The selected file did not contain text."));
+      else reject(new Error(errors.notText));
     };
     reader.readAsText(file);
   });
 }
 
 export default function ImportPanel({ database, table, onChanged }: ImportPanelProps) {
+  const { locale, dict } = useI18n();
   const [format, setFormat] = useState<"csv" | "sql">("csv");
   const [content, setContent] = useState("");
   const [fileName, setFileName] = useState("");
@@ -42,19 +45,19 @@ export default function ImportPanel({ database, table, onChanged }: ImportPanelP
   async function selectFile(file: File | undefined): Promise<void> {
     if (file === undefined) return;
     if (file.size > 5_000_000) {
-      setError("The selected file exceeds the 5 MB limit.");
+      setError(dict.errors.FILE_TOO_LARGE);
       setContent("");
       return;
     }
     setFileName(file.name);
     try {
-      setContent(await readFileText(file));
+      setContent(await readFileText(file, { fileRead: dict.errors.FILE_READ_FAILED, notText: dict.errors.FILE_NOT_TEXT }));
       setFormat(file.name.toLowerCase().endsWith(".sql") ? "sql" : "csv");
       setError("");
       setMessage("");
     } catch (cause) {
       setContent("");
-      setError(cause instanceof Error ? `Unable to read the selected file: ${cause.message}` : "Unable to read the selected file.");
+      setError(cause instanceof Error ? cause.message : dict.errors.FILE_READ_FAILED);
     }
   }
 
@@ -76,19 +79,24 @@ export default function ImportPanel({ database, table, onChanged }: ImportPanelP
       const value: unknown = await response.json();
       if (!response.ok) {
         const parsedError = errorSchema.safeParse(value);
-        throw new Error(parsedError.success ? parsedError.data.error.message : "The import could not be completed.");
+        throw new Error(parsedError.success
+          ? translateApiError(dict, parsedError.data.error.code, parsedError.data.error.message)
+          : dict.errors.IMPORT_FAILED);
       }
       const parsed = responseSchema.safeParse(value);
-      if (!parsed.success) throw new Error("The server returned an unexpected import response.");
+      if (!parsed.success) throw new Error(dict.errors.SERVER_UNEXPECTED_IMPORT);
       if ("affectedRows" in parsed.data.data) {
-        setMessage(`${parsed.data.data.affectedRows ?? 0} rows imported.`);
+        setMessage(plural(locale, parsed.data.data.affectedRows ?? 0, dict.import.rowsImported));
       } else {
         const failures = parsed.data.data.statements.filter((statement) => !statement.ok).length;
-        setMessage(`${parsed.data.data.statements.length - failures} of ${parsed.data.data.statements.length} SQL statements completed.`);
+        setMessage(interpolate(dict.import.statementsCompleted, {
+          completed: formatNumber(locale, parsed.data.data.statements.length - failures),
+          total: formatNumber(locale, parsed.data.data.statements.length),
+        }));
       }
       onChanged();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The import could not be completed.");
+      setError(cause instanceof Error ? cause.message : dict.errors.IMPORT_FAILED);
     } finally {
       setRunning(false);
     }
@@ -97,12 +105,12 @@ export default function ImportPanel({ database, table, onChanged }: ImportPanelP
   return (
     <section aria-labelledby="import-heading" className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold" id="import-heading">Import data</h3>
-        <p className="mt-1 text-sm text-slate-400">CSV imports are limited to 5 MB and 50,000 rows. SQL scripts stop after their first database error.</p>
+        <h3 className="text-base font-semibold" id="import-heading">{dict.import.heading}</h3>
+        <p className="mt-1 text-sm text-slate-400">{dict.import.limits}</p>
       </div>
       <form className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/50 p-4" onSubmit={(event) => void submit(event)}>
         <label className="block text-sm text-slate-300">
-          Import file
+          {dict.import.importFile}
           <input
             accept=".csv,.sql,text/csv,application/sql"
             className="mt-2 block min-h-11 w-full text-sm text-slate-300 file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-slate-700 file:px-4 file:text-sm file:text-white"
@@ -110,22 +118,22 @@ export default function ImportPanel({ database, table, onChanged }: ImportPanelP
             type="file"
           />
         </label>
-        {fileName ? <p className="text-xs text-slate-400">Selected: {fileName}</p> : null}
+        {fileName ? <p className="text-xs text-slate-400">{interpolate(dict.import.selected, { file: fileName })}</p> : null}
         <label className="block text-sm text-slate-300">
-          Format
+          {dict.import.format}
           <select className="mt-1 block min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-3 text-base text-slate-100 sm:text-sm" onChange={(event) => setFormat(event.target.value === "sql" ? "sql" : "csv")} value={format}>
             <option value="csv">CSV</option>
-            <option value="sql">SQL script</option>
+            <option value="sql">{dict.import.sqlScript}</option>
           </select>
         </label>
         {format === "csv" ? (
           <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
             <input checked={emptyAsNull} onChange={(event) => setEmptyAsNull(event.target.checked)} type="checkbox" />
-            Treat empty CSV fields as NULL
+            {dict.import.emptyAsNull}
           </label>
         ) : null}
         <button className="min-h-11 rounded-lg bg-cyan-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-cyan-300" disabled={running || content.length === 0} type="submit">
-          {running ? "Importing…" : "Import selected file"}
+          {running ? dict.import.importing : dict.import.importSelected}
         </button>
       </form>
       <p aria-live="polite" className="text-sm text-emerald-300" role="status">{message}</p>

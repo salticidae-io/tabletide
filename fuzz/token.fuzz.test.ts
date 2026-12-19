@@ -16,16 +16,21 @@ const inlineTargetArbitrary = fc.record({
   database: fc.option(fc.string({ minLength: 1, maxLength: 64 }), { nil: null }),
   tls: fc.boolean(),
 }).map(({ database, ...target }) => database === null ? target : { ...target, database });
+const localeHintArbitrary = fc.tuple(
+  fc.constantFrom("en", "es", "pt", "fr", "zh"),
+  fc.option(fc.constantFrom("US", "MX", "BR", "CA", "Hant", "Latn"), { nil: null }),
+).map(([language, region]) => region === null ? language : `${language}-${region}`);
 const tokenPayloadArbitrary = fc.record({
   jti: fc.string({ minLength: 16, maxLength: 64 }),
   iat: fc.constant(now),
   exp: fc.constant(now + 60),
   readOnly: fc.boolean(),
+  locale: fc.option(localeHintArbitrary, { nil: null }),
   target: fc.oneof(
     fc.record({ kind: fc.constant("ref" as const), ref: fc.string({ minLength: 1, maxLength: 64 }) }),
     inlineTargetArbitrary,
   ),
-});
+}).map(({ locale, ...payload }) => locale === null ? payload : { ...payload, locale });
 
 describe("token fuzz properties", () => {
   it("round-trips generated valid payloads and rejects an authenticated-byte mutation", () => {

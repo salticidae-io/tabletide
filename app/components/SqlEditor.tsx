@@ -8,6 +8,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState } from "@codemirror/state";
 import { tags } from "@lezer/highlight";
 import { EditorView, keymap } from "@codemirror/view";
+import { useI18n } from "./I18nProvider";
 
 type SqlEditorProps = {
   readonly value: string;
@@ -47,6 +48,7 @@ function sqlLanguage(
 }
 
 export default function SqlEditor({ value, onChange, onRun, engine, tables, columns, selectedTable }: SqlEditorProps) {
+  const { dict } = useI18n();
   const mountRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const languageCompartment = useRef(new Compartment());
@@ -85,7 +87,7 @@ export default function SqlEditor({ value, onChange, onRun, engine, tables, colu
           }),
           EditorView.contentAttributes.of({
             role: "textbox",
-            "aria-label": "SQL statement",
+            "aria-label": dict.editor.statementLabel,
             "aria-describedby": "sql-editor-hint",
             "aria-multiline": "true",
             spellcheck: "false",
@@ -115,7 +117,7 @@ export default function SqlEditor({ value, onChange, onRun, engine, tables, colu
       view.destroy();
       viewRef.current = null;
     };
-  }, [engine]);
+  }, [engine, dict.editor.statementLabel]);
 
   useEffect(() => {
     const view = viewRef.current;

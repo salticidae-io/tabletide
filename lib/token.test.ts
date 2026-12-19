@@ -26,6 +26,13 @@ describe("single-use token encoding", () => {
     expect(token).not.toContain("secret-password");
   });
 
+  it("round-trips an optional locale hint", () => {
+    const localizedPayload = { ...payload, locale: "es-MX" };
+    const token = mintToken(localizedPayload, secret);
+
+    expect(verifyToken(token, secret, { now: payload.iat, maxLifetimeSeconds: 600 })).toEqual(localizedPayload);
+  });
+
   it("rejects tampered tokens", () => {
     const token = mintToken(payload, secret);
     const replacement = token.endsWith("A") ? "B" : "A";
@@ -47,5 +54,6 @@ describe("single-use token encoding", () => {
 
   it("rejects invalid token payloads before encryption", () => {
     expect(() => mintToken({ ...payload, target: { kind: "unknown" } }, secret)).toThrow();
+    expect(() => mintToken({ ...payload, locale: "es-MX; charset=utf-8" }, secret)).toThrow();
   });
 });

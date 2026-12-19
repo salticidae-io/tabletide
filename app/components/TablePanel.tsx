@@ -8,6 +8,8 @@ import ImportPanel from "./ImportPanel";
 import DdlEditor from "./DdlEditor";
 import DumpExport from "./DumpExport";
 import type { DatabaseEngine } from "@/lib/db/types";
+import { plural } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 
 type TablePanelProps = {
   readonly database: string;
@@ -26,6 +28,7 @@ type TablePanelProps = {
 type PanelTab = "browse" | "structure" | "import" | "design";
 
 export default function TablePanel({ database, table, columns, pageSize, engine, readOnly, refreshToken, onRefresh, structure, structureLoading, onLoadStructure }: TablePanelProps) {
+  const { locale, dict } = useI18n();
   const [tab, setTab] = useState<PanelTab>("browse");
   const tabs: readonly PanelTab[] = readOnly ? ["browse", "structure"] : ["browse", "structure", "import", "design"];
 
@@ -53,11 +56,11 @@ export default function TablePanel({ database, table, columns, pageSize, engine,
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="selected-table-heading" className="text-sm font-medium text-slate-200">{database}.{table}</h2>
-          <span className="text-xs text-slate-400">{columns.length} columns</span>
+          <span className="text-xs text-slate-400">{plural(locale, columns.length, dict.tablePanel.columns)}</span>
         </div>
         <DumpExport database={database} table={table} />
       </div>
-      <div aria-label="Table views" className="mb-4 flex gap-2 border-b border-slate-800" role="tablist" onKeyDown={handleTabKeyDown}>
+      <div aria-label={dict.tablePanel.views} className="mb-4 flex gap-2 border-b border-slate-800" role="tablist" onKeyDown={handleTabKeyDown}>
         {tabs.map((current) => (
           <button
             aria-controls="table-view-panel"
@@ -70,7 +73,7 @@ export default function TablePanel({ database, table, columns, pageSize, engine,
             tabIndex={tab === current ? 0 : -1}
             type="button"
           >
-            {current === "browse" ? "Browse" : current === "structure" ? "Structure" : current === "import" ? "Import" : "Design"}
+            {current === "browse" ? dict.tablePanel.browse : current === "structure" ? dict.tablePanel.structure : current === "import" ? dict.tablePanel.import : dict.tablePanel.design}
           </button>
         ))}
       </div>
@@ -78,7 +81,7 @@ export default function TablePanel({ database, table, columns, pageSize, engine,
         {tab === "browse" ? (
           <TableBrowser engine={engine} database={database} pageSize={pageSize} table={table} columns={columns} structure={structure} readOnly={readOnly} refreshToken={refreshToken} />
         ) : structureLoading ? (
-          <p role="status" className="py-8 text-center text-sm text-slate-400">Loading table structure…</p>
+          <p role="status" className="py-8 text-center text-sm text-slate-400">{dict.tablePanel.loadingStructure}</p>
         ) : tab === "import" ? (
           <ImportPanel database={database} table={table} onChanged={onRefresh} />
         ) : tab === "design" ? (
@@ -86,7 +89,7 @@ export default function TablePanel({ database, table, columns, pageSize, engine,
         ) : structure ? (
           <StructureView structure={structure} />
         ) : (
-          <p className="py-8 text-center text-sm text-slate-400">Structure details are unavailable.</p>
+          <p className="py-8 text-center text-sm text-slate-400">{dict.tablePanel.unavailableStructure}</p>
         )}
       </div>
     </section>

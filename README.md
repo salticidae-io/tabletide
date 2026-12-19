@@ -136,6 +136,8 @@ Inline credentials use an `inline` target and are encrypted into the token:
 
 For ClickHouse use `"engine":"clickhouse"` and the HTTP(S) port (commonly `8123` or `8443`). A `ref` target contains only the credential row ID; the credentials are fetched from `tabletide_credentials`. Tokens are single-use, have a short expiry, and default to read-only sessions. `readOnly:false` permits writes only when the target account itself has write privileges.
 
+An optional top-level `locale` hint (for example `"locale":"es-MX"`) selects the interface language when the link is opened. Supported tags map to the available locales (`es`/`es-MX` to Spanish, `pt`/`pt-BR` to Brazilian Portuguese, and `en` tags to English). A supported token hint replaces the browser's saved language cookie for one year; an unsupported but well-formed tag is ignored, leaving the usual cookie, then `Accept-Language`, then English selection in effect.
+
 Treat the printed token as a secret. It appears in the authentication URL query and may be exposed by reverse-proxy/access logs; redact token queries from logs and only send links over HTTPS. The auth response sets `Referrer-Policy: no-referrer` and immediately redirects away from the token URL.
 
 ## Network and session security
@@ -187,6 +189,12 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+## Languages
+
+The interface is available in English, Spanish, and Brazilian Portuguese. When a token has a supported `locale` hint, it overrides the saved preference once when the link is opened. Otherwise tabletide chooses the language from the `tabletide-locale` cookie first, then the browser's `Accept-Language` preferences, and falls back to English. Use the language selector on the sign-in-required screen or in the workspace header; the choice is stored in that browser for one year. Spanish regional tags (such as `es-MX`) map to Spanish, and Portuguese tags map to Brazilian Portuguese.
+
+To add a language, add its locale to `lib/i18n/config.ts`, create a matching dictionary in `lib/i18n/dictionaries/`, register it in `lib/i18n/index.ts`, and update the locale tests.
 
 `npm test` runs the unit, component, and quick fuzz/property suites. `npm run test:integration` runs the MySQL and ClickHouse suites against Testcontainers images (`mysql:8.4` and `clickhouse/clickhouse-server:24.8`); a Docker-compatible container runtime is required. The integration suites also accept existing test databases through `TABLETIDE_IT_MYSQL_URL` (`mysql://user:password@host:3306/database`) and `TABLETIDE_IT_CLICKHOUSE_URL` (`http://user:password@host:8123/database` or `https://...`). When either URL is set, that service is used instead of starting its container.
 

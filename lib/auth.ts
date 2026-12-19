@@ -40,7 +40,10 @@ function resolveConnection(payload: TokenPayload, credential: StoredCredential |
   });
 }
 
-export async function authenticateToken(token: string, dependencies: AuthDependencies): Promise<SessionData> {
+export async function authenticateTokenWithHints(
+  token: string,
+  dependencies: AuthDependencies,
+): Promise<{ readonly session: SessionData; readonly localeHint?: string }> {
   const now = dependencies.now();
   const payload = verifyToken(token, dependencies.tokenSecret, {
     now,
@@ -58,8 +61,16 @@ export async function authenticateToken(token: string, dependencies: AuthDepende
   await dependencies.assertHostAllowed(connection.host);
 
   return {
-    expiresAt: now + dependencies.sessionTtlSeconds,
-    tokenId: payload.jti,
-    connection,
+    session: {
+      expiresAt: now + dependencies.sessionTtlSeconds,
+      tokenId: payload.jti,
+      connection,
+    },
+    ...(payload.locale === undefined ? {} : { localeHint: payload.locale }),
   };
+}
+
+export async function authenticateToken(token: string, dependencies: AuthDependencies): Promise<SessionData> {
+  const { session } = await authenticateTokenWithHints(token, dependencies);
+  return session;
 }

@@ -1,12 +1,17 @@
 import axe from "axe-core";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AuthenticationRequired } from "../page";
+import AuthenticationRequired from "./AuthenticationRequired";
+import { getDictionary } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n/config";
+import { I18nProvider } from "./I18nProvider";
 import Manager from "./Manager";
 
 let failQuery = false;
+let failQueryCode: string | undefined;
 const queryBodySchema = z.object({ sql: z.string(), mode: z.enum(["run", "explain"]).optional() });
 
 vi.mock("next/navigation", () => ({
@@ -20,8 +25,13 @@ function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
+function renderWithI18n(children: ReactNode, locale: Locale = "en") {
+  return render(<I18nProvider locale={locale} dict={getDictionary(locale)}>{children}</I18nProvider>);
+}
+
 beforeEach(() => {
   failQuery = false;
+  failQueryCode = undefined;
   window.localStorage.clear();
   document.documentElement.dataset.theme = "dark";
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,7 +75,7 @@ beforeEach(() => {
         : jsonResponse({ data: { executed: true } });
     }
     if (url.pathname === "/api/query") {
-      if (failQuery) return jsonResponse({ error: { message: "Query rejected by the server." } }, 400);
+      if (failQuery) return jsonResponse({ error: { ...(failQueryCode === undefined ? {} : { code: failQueryCode }), message: "Query rejected by the server." } }, 400);
       const body = queryBodySchema.parse(JSON.parse(String(init?.body)));
       const statements = body.sql.split(";").map((statement) => statement.trim()).filter((statement) => statement !== "");
       return jsonResponse({ data: { statements: statements.map((sql) => ({
@@ -85,7 +95,7 @@ afterEach(() => {
 
 describe("Manager accessibility and mobile controls", () => {
   it("has accessible landmarks and no axe violations", async () => {
-    render(<Manager />);
+    renderWithI18n(<Manager />);
     expect(await screen.findByRole("heading", { level: 1, name: "Explore your data" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Explorer" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Databases" })).toBeTruthy();
@@ -100,7 +110,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("toggles the mobile explorer and closes it after a table is selected", async () => {
     const user = userEvent.setup();
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     const showDatabases = await screen.findByRole("button", { name: "Show databases" });
     expect(showDatabases.getAttribute("aria-expanded")).toBe("false");
@@ -116,7 +126,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("selects a table and uses Ctrl+Enter to run a query with an announced row count", async () => {
     const user = userEvent.setup();
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     const table = await screen.findByRole("button", { name: "events" });
@@ -138,7 +148,7 @@ describe("Manager accessibility and mobile controls", () => {
         { id: "explain", name: "Explain test", sql: "SELECT 1", updatedAt: 2 },
       ],
     }));
-    render(<Manager connectionKey="script-test" />);
+    renderWithI18n(<Manager connectionKey="script-test" />);
 
     await user.click(await screen.findByRole("button", { name: "Two statements" }));
     await user.click(screen.getByRole("button", { name: "Run query" }));
@@ -161,7 +171,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("loads table structure and offers sortable paginated browsing and exports", async () => {
     const user = userEvent.setup();
-    render(<Manager connectionKey="component-test" />);
+    renderWithI18n(<Manager connectionKey="component-test" />);
 
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     await user.click(await screen.findByRole("button", { name: "events" }));
@@ -202,7 +212,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("edits and inserts rows with accessible forms and confirms deletes", async () => {
     const user = userEvent.setup();
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     await user.click(await screen.findByRole("button", { name: "events" }));
@@ -232,7 +242,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("imports CSV and previews DDL before applying it", async () => {
     const user = userEvent.setup();
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     await user.click(await screen.findByRole("button", { name: "events" }));
@@ -240,7 +250,7 @@ describe("Manager accessibility and mobile controls", () => {
     const file = new File(["id,label\n2,two"], "rows.csv", { type: "text/csv" });
     await user.upload(screen.getByLabelText("Import file"), file);
     await user.click(screen.getByRole("button", { name: "Import selected file" }));
-    expect(await screen.findByText("1 rows imported.")).toBeTruthy();
+    expect(await screen.findByText("1 row imported.")).toBeTruthy();
     expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input) === "/api/import")).toBe(true);
     expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
 
@@ -259,7 +269,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("offers database and table SQL dump links with selectable contents", async () => {
     const user = userEvent.setup();
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     expect(screen.getByRole("heading", { name: "Database export" })).toBeTruthy();
@@ -276,7 +286,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("hides every write control for read-only sessions", async () => {
     const user = userEvent.setup();
-    render(<Manager readOnly />);
+    renderWithI18n(<Manager readOnly />);
     expect(await screen.findByText("Read-only")).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "analytics" }));
     await user.click(await screen.findByRole("button", { name: "events" }));
@@ -288,7 +298,7 @@ describe("Manager accessibility and mobile controls", () => {
 
   it("stores recent and saved queries in browser history", async () => {
     const user = userEvent.setup();
-    render(<Manager connectionKey="history-test" />);
+    renderWithI18n(<Manager connectionKey="history-test" />);
     await user.click(await screen.findByRole("button", { name: "Run query" }));
     expect(await screen.findByRole("button", { name: "SELECT 1" })).toBeTruthy();
 
@@ -301,15 +311,33 @@ describe("Manager accessibility and mobile controls", () => {
   it("announces server errors in the alert region", async () => {
     const user = userEvent.setup();
     failQuery = true;
-    render(<Manager />);
+    renderWithI18n(<Manager />);
 
     await user.click(await screen.findByRole("button", { name: "Run query" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Query rejected by the server.");
   });
 
   it("keeps the authentication-required screen accessible", async () => {
-    render(<AuthenticationRequired />);
+    renderWithI18n(<AuthenticationRequired />);
     expect(screen.getByRole("heading", { level: 1, name: "Authentication required" })).toBeTruthy();
+
+    const results = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
+  it("localizes Spanish headings, the language switcher, and known API errors", async () => {
+    const user = userEvent.setup();
+    failQuery = true;
+    failQueryCode = "READ_ONLY_SESSION";
+    renderWithI18n(<Manager />, "es");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Explora tus datos" })).toBeTruthy();
+    const languageSelect = screen.getByRole("combobox", { name: "Idioma" });
+    expect(languageSelect instanceof HTMLSelectElement && languageSelect.value === "es").toBe(true);
+    await user.click(screen.getByRole("button", { name: "Ejecutar consulta" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Esta sesión es de solo lectura y no puede realizar cambios.");
 
     const results = await axe.run(document.body, {
       rules: { "color-contrast": { enabled: false } },

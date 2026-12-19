@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authenticateToken } from "@/lib/auth";
+import { authenticateTokenWithHints } from "@/lib/auth";
 import { assertConfiguredHostAllowed } from "@/lib/allowlist";
 import { getConfig } from "@/lib/config";
 import { getStoredCredential } from "@/lib/credentialStore";
@@ -7,6 +7,7 @@ import { toErrorResponse } from "@/lib/errors";
 import { SESSION_COOKIE_NAME } from "@/lib/http";
 import { encodeSession } from "@/lib/session";
 import { getTokenStore } from "@/lib/tokenStore";
+import { LOCALE_COOKIE, localeFromHint } from "@/lib/i18n/config";
 
 export async function GET(request: Request): Promise<Response> {
   try {
@@ -20,7 +21,7 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     const config = getConfig();
-    const session = await authenticateToken(tokens[0], {
+    const { session, localeHint } = await authenticateTokenWithHints(tokens[0], {
       tokenSecret: config.tokenSecret,
       tokenStore: getTokenStore(),
       credentialStore: { get: getStoredCredential },
@@ -38,6 +39,14 @@ export async function GET(request: Request): Promise<Response> {
       maxAge: config.sessionTtlSeconds,
       expires: new Date(session.expiresAt * 1_000),
     });
+    const locale = localeHint === undefined ? undefined : localeFromHint(localeHint);
+    if (locale !== undefined) {
+      response.cookies.set(LOCALE_COOKIE, locale, {
+        maxAge: 31_536_000,
+        path: "/",
+        sameSite: "lax",
+      });
+    }
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     return response;

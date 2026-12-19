@@ -7,6 +7,7 @@ const { loadEnvConfig } = require("@next/env");
 loadEnvConfig(process.cwd());
 
 const databaseEngineSchema = z.enum(["mysql", "clickhouse"]);
+const LANGUAGE_TAG_PATTERN = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const targetSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("ref"),
@@ -26,12 +27,14 @@ const targetSchema = z.discriminatedUnion("kind", [
 const inputSchema = z.object({
   target: targetSchema,
   readOnly: z.boolean().optional(),
+  locale: z.string().max(35).regex(LANGUAGE_TAG_PATTERN).optional(),
 }).strict();
 const payloadSchema = z.object({
   jti: z.string().min(16).max(128),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   readOnly: z.boolean().optional(),
+  locale: z.string().max(35).regex(LANGUAGE_TAG_PATTERN).optional(),
   target: targetSchema,
 }).strict().refine((value) => value.exp > value.iat);
 
