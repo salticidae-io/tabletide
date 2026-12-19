@@ -1,0 +1,105 @@
+name: tabletide-demo
+
+x-demo-token-secret: &demo-token-secret ${DEMO_TOKEN_SECRET:-tabletide-demo-secret-change-before-deployment-2026}
+x-demo-mysql-password: &demo-mysql-password ${DEMO_MYSQL_PASSWORD:-tabletide_demo_mysql_password}
+x-demo-clickhouse-password: &demo-clickhouse-password ${DEMO_CLICKHOUSE_PASSWORD:-tabletide_demo_clickhouse_password}
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TABLETIDE_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      TOKEN_SECRET: *demo-token-secret
+      ALLOWED_DB_NETWORKS: 172.30.20.0/24
+    depends_on:
+      demo-mysql:
+        condition: service_healthy
+      demo-clickhouse:
+        condition: service_healthy
+    networks:
+      - targets
+
+  demo-mysql:
+    image: mysql:8.4
+    command: ["--mysql-native-password=ON"]
+    environment:
+      MYSQL_DATABASE: demo
+      MYSQL_USER: tabletide_demo
+      MYSQL_PASSWORD: *demo-mysql-password
+      MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:-tabletide_demo_root_password}
+    volumes:
+      - ./docker/demo-mysql/init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+      - ./docker/demo-mysql/init.sh:/docker-entrypoint-initdb.d/20-demo-user.sh:ro
+    networks:
+      - targets
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_ROOT_PASSWORD}\" mysqladmin ping --host=127.0.0.1 --user=root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  demo-clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_DB: demo
+      CLICKHOUSE_USER: tabletide_demo
+      CLICKHOUSE_PASSWORD: *demo-clickhouse-password
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ./docker/demo-clickhouse/init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+    networks:
+      - targets
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user=\"$${CLICKHOUSE_USER}\" --password=\"$${CLICKHOUSE_PASSWORD}\" --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  demo-portal:
+    image: node:20-alpine
+    command: ["node", "/app/demo-portal.mjs"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3001}:3001"
+    environment:
+      PORT: 3001
+      TOKEN_SECRET: *demo-token-secret
+      DEMO_APP_URL: ${DEMO_APP_URL:-http://localhost:3000}
+      DEMO_MYSQL_HOST: demo-mysql
+      DEMO_MYSQL_PORT: 3306
+      DEMO_MYSQL_USER: tabletide_demo
+      DEMO_MYSQL_PASSWORD: *demo-mysql-password
+      DEMO_MYSQL_DATABASE: demo
+      DEMO_CLICKHOUSE_HOST: demo-clickhouse
+      DEMO_CLICKHOUSE_PORT: 8123
+      DEMO_CLICKHOUSE_USER: tabletide_demo
+      DEMO_CLICKHOUSE_PASSWORD: *demo-clickhouse-password
+      DEMO_CLICKHOUSE_DATABASE: demo
+    volumes:
+      - ./scripts/demo-portal.mjs:/app/demo-portal.mjs:ro
+    depends_on:
+      app:
+        condition: service_healthy
+      demo-mysql:
+        condition: service_healthy
+      demo-clickhouse:
+        condition: service_healthy
+    networks:
+      - targets
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+networks:
+  targets:
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
