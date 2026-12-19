@@ -201,3 +201,7 @@ The MySQL integration account must be able to create and drop tables and insert,
 `npm test` includes a fast-check property suite for token/session decoding, SQL and CSV parsing, DDL and SQL serialization, query history, input validators, allow-list CIDRs, HTTP boundaries, and JSON API routes. Run only these properties with `npm run test:fuzz`; run 20,000 generated cases per property with `npm run fuzz`, or time-box each property with `npm run fuzz:long`.
 
 Runs use the committed `fuzz/corpus/<target>/` seed files and are reproducible. To replay a minimized finding, set `FUZZ_SEED` and `FUZZ_PATH` from the failure and run the affected file, for example `FUZZ_SEED=123456 FUZZ_PATH='0:1' npx vitest run --config vitest.config.mts --project fuzz fuzz/token.fuzz.test.ts`. Override the normal 100 cases with `FUZZ_RUNS`; keep minimized findings as corpus inputs and add a named regression in `fuzz/regressions.test.ts`. These are deterministic property-based tests rather than coverage-guided fuzzing; they need no database or container runtime.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
