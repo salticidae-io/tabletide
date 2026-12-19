@@ -16,13 +16,43 @@ npm run dev
 
 Open `http://localhost:3000`. The home page requires a valid session; open a newly minted access link to authenticate.
 
+## Docker Compose
+
+The Compose setup runs tabletide as a non-root production standalone container and a private MySQL credential store. The optional `demo` profile adds isolated MySQL and ClickHouse targets; they are not published on host ports. Compose enables MySQL RSA public-key retrieval only for the app-to-credential-store connection on its private network; use TLS or a trusted server key for credential databases on other networks.
+
+Copy the example environment file and replace the `TOKEN_SECRET` placeholder and each database-password placeholder with a separate secret. Use URL-safe hex strings for the database passwords because the credential-store URL and initialization SQL consume them:
+
+```bash
+cp .env.example .env
+openssl rand -hex 32  # Repeat separately for TOKEN_SECRET and each password.
+docker compose up --build -d
+```
+
+The default Compose allow-list is only `172.29.10.0/24`, the demo-target subnet. Set `ALLOWED_DB_NETWORKS` in `.env` to the exact IPs/CIDRs of your real targets when using tabletide outside the demo profile. Do not use a broad private or public range just to make a connection work. To start the sample databases as well:
+
+```bash
+docker compose --profile demo up --build -d
+```
+
+Create a fresh, read-only demo access link from inside the app container (choose `demo-mysql` or `demo-clickhouse`). The link below uses the default port `3000`; use your configured `TABLETIDE_PORT` if you changed it:
+
+```bash
+TOKEN=$(printf '%s' '{"target":{"kind":"ref","ref":"demo-mysql"},"readOnly":true}' \
+  | docker compose exec -T app node scripts/mint-token.mjs)
+printf 'http://localhost:3000/auth?token=%s\n' "$TOKEN"
+```
+
+Open the printed link in a browser. Tokens are single-use; mint a new link for each sign-in. The credential-store initialization creates `demo-mysql` and `demo-clickhouse` references, but they only connect while the `demo` profile is running. `docker compose down` keeps the credential-store volume; `docker compose down -v` deletes it and all stored credentials, replay records, and audit entries. The initialization script runs only when that volume is first created.
+
+For deployment, supply secrets from a secret manager rather than a checked-in `.env`, set `ALLOWED_DB_NETWORKS` to the narrow target ranges, and put the app behind an HTTPS reverse proxy. Production cookies are marked `Secure`; plain HTTP should only be used for local testing, where browsers permit secure cookies on `localhost`. The app needs both the private credential-store network and the target network; only the app port is published. The demo MySQL service enables the deprecated `mysql_native_password` plugin solely for a simple local demo connection; do not reuse that setting for production database accounts.
+
 ## Configuration
 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `TOKEN_SECRET` | Yes | High-entropy secret used to encrypt tokens and session cookies. Keep it private and stable while tokens/sessions are valid. |
 | `ALLOWED_DB_NETWORKS` | Yes | Comma-separated IPs/CIDRs (IPv4 or IPv6). An empty list denies all target connections. Every DNS result must be allowed. |
-| `CREDENTIAL_DB_URL` | No | `mysql://user:password@host:3306/database` for the credential store, persistent token replay records, and audit log. |
+| `CREDENTIAL_DB_URL` | No | `mysql://user:password@host:3306/database` for the credential store, persistent token replay records, and audit log. Append `?allowPublicKeyRetrieval=true` only on a trusted network if the server requires MySQL RSA key retrieval; prefer TLS or a trusted public key otherwise. |
 | `TOKEN_MAX_LIFETIME_SECONDS` | No | Maximum token lifetime; defaults to `600` (10 minutes), accepted range `30`–`86400`. |
 | `SESSION_TTL_SECONDS` | No | Session lifetime; defaults to `1800` (30 minutes), accepted range `60`–`86400`. |
 | `MAX_ROWS` | No | Maximum rows returned to the browser; defaults to `1000`, accepted range `1`–`10000`. |
@@ -34,7 +64,7 @@ The app validates environment variables when first needed. Do not use wildcard/p
 
 ## Credential store and token replay schema
 
-When `CREDENTIAL_DB_URL` is configured, apply these tables to that MySQL database. The MySQL account used by tabletide needs `SELECT` on `tabletide_credentials`, `INSERT` on `tabletide_used_tokens` (plus `DELETE` if you schedule expiry cleanup), and `INSERT`/`UPDATE` on `tabletide_audit_log`.
+When `CREDENTIAL_DB_URL` is configured, apply these tables to that MySQL database. The MySQL account used by tabletide needs `SELECT` on `tabletide_credentials`, `INSERT` on `tabletide_used_tokens` (plus `DELETE` if you schedule expiry cleanup), `INSERT`/`UPDATE` on `tabletide_audit_log`, and `SELECT` on its `id` column to finalize audit rows by primary key.
 
 ```sql
 CREATE TABLE tabletide_credentials (

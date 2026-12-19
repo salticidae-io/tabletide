@@ -1,0 +1,79 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${TABLETIDE_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      TOKEN_SECRET: ${TOKEN_SECRET:?Set TOKEN_SECRET in .env}
+      ALLOWED_DB_NETWORKS: ${ALLOWED_DB_NETWORKS:-172.29.10.0/24}
+      CREDENTIAL_DB_URL: mysql://tabletide:${CREDENTIAL_DB_PASSWORD:?Set CREDENTIAL_DB_PASSWORD in .env}@credstore:3306/tabletide?allowPublicKeyRetrieval=true
+    depends_on:
+      credstore:
+        condition: service_healthy
+    networks:
+      - credentials
+      - targets
+
+  credstore:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tabletide
+      MYSQL_ROOT_PASSWORD: ${CREDENTIAL_DB_ROOT_PASSWORD:?Set CREDENTIAL_DB_ROOT_PASSWORD in .env}
+      CREDENTIAL_DB_PASSWORD: ${CREDENTIAL_DB_PASSWORD:?Set CREDENTIAL_DB_PASSWORD in .env}
+      DEMO_MYSQL_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Set DEMO_MYSQL_PASSWORD in .env}
+      DEMO_CLICKHOUSE_PASSWORD: ${DEMO_CLICKHOUSE_PASSWORD:?Set DEMO_CLICKHOUSE_PASSWORD in .env}
+    volumes:
+      - credential-data:/var/lib/mysql
+      - ./docker/credential-store/init.sh:/docker-entrypoint-initdb.d/10-tabletide-init.sh:ro
+    networks:
+      - credentials
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_ROOT_PASSWORD}\" mysqladmin ping --host=127.0.0.1 --user=root --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  demo-mysql:
+    profiles: ["demo"]
+    image: mysql:8.4
+    command: ["--mysql-native-password=ON"]
+    environment:
+      MYSQL_DATABASE: demo
+      MYSQL_USER: tabletide_demo
+      MYSQL_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Set DEMO_MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:?Set DEMO_MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - ./docker/demo-mysql/init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+      - ./docker/demo-mysql/init.sh:/docker-entrypoint-initdb.d/20-demo-user.sh:ro
+    networks:
+      targets:
+        ipv4_address: 172.29.10.10
+
+  demo-clickhouse:
+    profiles: ["demo"]
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_DB: demo
+      CLICKHOUSE_USER: tabletide_demo
+      CLICKHOUSE_PASSWORD: ${DEMO_CLICKHOUSE_PASSWORD:?Set DEMO_CLICKHOUSE_PASSWORD in .env}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ./docker/demo-clickhouse/init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+    networks:
+      targets:
+        ipv4_address: 172.29.10.11
+
+networks:
+  credentials:
+    internal: true
+  targets:
+    ipam:
+      config:
+        - subnet: 172.29.10.0/24
+
+volumes:
+  credential-data:

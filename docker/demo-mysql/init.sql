@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS events (
+  id BIGINT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
+  event_name VARCHAR(100) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO events (id, event_name, created_at)
+VALUES
+  (1, 'page_view', '2025-01-15 09:00:00'),
+  (2, 'signup', '2025-01-15 09:05:00'),
+  (3, 'purchase', '2025-01-15 09:12:00');

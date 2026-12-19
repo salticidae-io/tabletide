@@ -26,7 +26,7 @@ export type StoredCredential = {
 
 let credentialPool: Pool | undefined;
 
-function poolOptionsFromUrl(value: string): PoolOptions {
+export function poolOptionsFromUrl(value: string): PoolOptions {
   const url = new URL(value);
   const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
   return {
@@ -40,6 +40,7 @@ function poolOptionsFromUrl(value: string): PoolOptions {
     timezone: "Z",
     multipleStatements: false,
     waitForConnections: true,
+    ...(url.searchParams.get("allowPublicKeyRetrieval") === "true" ? { allowPublicKeyRetrieval: true } : {}),
   };
 }
 
