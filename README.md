@@ -24,7 +24,7 @@ Start tabletide, a demo portal, and seeded MySQL and ClickHouse databases withou
 docker compose -f compose.demo.yaml up --build -d
 ```
 
-Open `http://localhost:3001`. Choose MySQL or ClickHouse, then select **Open in tabletide** to sign in with a freshly minted, read-only, single-use token. Both demo databases contain a `demo.events` table with sample rows. The app and portal are published only on loopback; the database containers are reachable only on their isolated Compose network.
+Open `http://localhost:3001`. Choose MySQL or ClickHouse, then select **Open in tabletide** to sign in with a freshly minted, read-only, single-use token. Both demo databases contain a `demo.events` table with sample rows. The app and portal are published only on loopback. The target network is internal, and tabletide's IP allow-list is pinned to the two demo database containers (`172.30.20.10` and `172.30.20.11`), so the demo cannot connect to other hosts on that network or use it for outbound access.
 
 This stack uses known demo-only password defaults and is for local evaluation, not deployment. If you change `TABLETIDE_PORT`, also set `DEMO_APP_URL` to the matching browser URL (for example, `TABLETIDE_PORT=3100 DEMO_APP_URL=http://localhost:3100`). To stop and remove the demo containers and their database data:
 
