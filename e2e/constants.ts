@@ -1,0 +1,1 @@
+export const E2E_TOKEN_SECRET = "tabletide-playwright-test-only-secret-0123456789";

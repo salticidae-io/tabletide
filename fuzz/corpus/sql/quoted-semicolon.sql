@@ -1,0 +1,1 @@
+SELECT 'one;two'; SELECT `table``name`;
